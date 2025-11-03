@@ -1,0 +1,84 @@
+{
+  "benchmark_name": "LinguisticBenchmark",
+  "benchmark_timestamp": 1762179576.2516737,
+  "models": [
+    "HMM_Linguistic_Model",
+    "Word2Vec_Linguistic_Model",
+    "RNN_Linguistic_Model"
+  ],
+  "tasks": [
+    "pos_tagging",
+    "semantic_similarity"
+  ],
+  "datasets": [
+    "pos_tagging"
+  ],
+  "results": {
+    "pos_tagging": {
+      "pos_tagging": {
+        "HMM_Linguistic_Model": {
+          "accuracy": 0.1,
+          "total_tokens": 20,
+          "correct_tokens": 2,
+          "status": "success"
+        },
+        "Word2Vec_Linguistic_Model": {
+          "accuracy": 0.0,
+          "total_tokens": 23,
+          "correct_tokens": 0,
+          "status": "success"
+        },
+        "RNN_Linguistic_Model": {
+          "accuracy": 0.0,
+          "total_tokens": 3,
+          "correct_tokens": 0,
+          "status": "success"
+        }
+      }
+    },
+    "semantic_similarity": {
+      "pos_tagging": {
+        "HMM_Linguistic_Model": {
+          "semantic_similarity": 0.0,
+          "pairwise_similarities": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "status": "success"
+        },
+        "Word2Vec_Linguistic_Model": {
+          "semantic_similarity": 0.0,
+          "pairwise_similarities": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "status": "success"
+        },
+        "RNN_Linguistic_Model": {
+          "semantic_similarity": 0.0,
+          "pairwise_similarities": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "status": "success"
+        }
+      }
+    }
+  },
+  "scores": {
+    "model_scores": {
+      "HMM_Linguistic_Model": 0.05,
+      "Word2Vec_Linguistic_Model": 0.0,
+      "RNN_Linguistic_Model": 0.0
+    },
+    "rankings": {
+      "HMM_Linguistic_Model": 1,
+      "Word2Vec_Linguistic_Model": 2,
+      "RNN_Linguistic_Model": 3
+    },
+    "best_model": "HMM_Linguistic_Model"
+  }
+}

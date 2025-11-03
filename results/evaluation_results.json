@@ -1,0 +1,80 @@
+{
+  "HMM_Linguistic_Model": {
+    "predictions": [
+      [
+        "DT",
+        "DT",
+        "DT",
+        "DT",
+        "DT",
+        "DT",
+        "DT",
+        "DT",
+        "DT"
+      ],
+      [
+        "DT",
+        "DT",
+        "DT",
+        "DT",
+        "DT"
+      ],
+      [
+        "DT",
+        "DT",
+        "DT",
+        "DT",
+        "DT",
+        "DT"
+      ]
+    ],
+    "metrics": {
+      "overall_accuracy": 0.1,
+      "total_tokens": 20,
+      "correct_tokens": 2,
+      "per_tag_accuracy": {
+        "DT": 1.0,
+        "JJ": 0.0,
+        "NN": 0.0,
+        "VBZ": 0.0,
+        "IN": 0.0,
+        "NNS": 0.0,
+        "MD": 0.0,
+        "VB": 0.0
+      }
+    }
+  },
+  "Word2Vec_Linguistic_Model": {
+    "predictions": {
+      "The quick brown fox jumps over the lazy dog.": {
+        "vector": null,
+        "similar_words": [],
+        "error": "Word not in vocabulary"
+      },
+      "Natural language processing is fascinating.": {
+        "vector": null,
+        "similar_words": [],
+        "error": "Word not in vocabulary"
+      },
+      "Machine learning algorithms can understand language.": {
+        "vector": null,
+        "similar_words": [],
+        "error": "Word not in vocabulary"
+      }
+    },
+    "metrics": {
+      "vocabulary_coverage": 0.8947368421052632,
+      "similarity_score": 0.0,
+      "coherence_score": -0.0015354050556197762,
+      "model_vocabulary_size": 77
+    }
+  },
+  "RNN_Linguistic_Model": {
+    "predictions": "<PAD> <PAD> <PAD> <PAD> <PAD> <PAD> <PAD> <PAD> <PAD> <PAD> <PAD> <PAD> <PAD> <PAD> <PAD> <PAD> <PAD> <PAD> <PAD> <PAD>",
+    "metrics": {
+      "perplexity": 79.06077832549808,
+      "vocabulary_coverage": 0.8947368421052632,
+      "sequence_accuracy": 0.0
+    }
+  }
+}

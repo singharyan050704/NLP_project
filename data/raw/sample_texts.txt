@@ -1,0 +1,24 @@
+# NLP Analysis Sample Texts
+
+## Technical Text (Semantic Analysis)
+"Word2Vec's neural architecture leverages contextual distribution to create dense vector representations that capture semantic relationships. This approach differs fundamentally from traditional bag-of-words models by preserving sequential and syntactic patterns."
+
+## Dialogue Snippet (Sequence Modeling)
+[Speaker A] Can you believe the transformer model's attention mechanism?
+[Speaker B] Absolutely! The multi-head attention allows simultaneous processing of different representation subspaces.
+[Speaker A] But doesn't the quadratic complexity limit its application to long sequences?
+[Speaker B] That's where efficient attention variants like Linformer come into play.
+
+## Short Sentences (Syntactic Parsing)
+1. "The quick brown fox jumps over the lazy dog."
+2. "Despite the heavy rain, the linguistic conference continued uninterrupted."
+3. "Preprocessing text involves tokenization, lemmatization, and stopword removal."
+
+## Multilingual Examples
+1. "El procesamiento del lenguaje natural permite analizar textos en múltiples idiomas."
+2. "自然言語処理では、係り受け解析や固有表現認識が重要です。"
+
+## Edge Cases
+1. Sarcasm: "Oh great, another missing dependency error! Just what I needed."
+2. Ambiguity: "The researcher studied the virus in the lab with the new microscope."
+3. Negation: "The model didn't perform poorly on any metric, contrary to initial expectations."

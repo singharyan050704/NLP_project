@@ -1,0 +1,18 @@
+{
+  "model_name": "Word2Vec_Linguistic_Model",
+  "language": "en",
+  "is_trained": false,
+  "model_params": {
+    "vector_size": 100,
+    "window": 5,
+    "min_count": 1,
+    "workers": 4
+  },
+  "metrics": {},
+  "training_data_info": {},
+  "vector_size": 100,
+  "window": 5,
+  "min_count": 1,
+  "workers": 4,
+  "vocabulary": []
+}

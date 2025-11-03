@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>NLP Analysis Interface</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .analysis-section { margin-top: 2rem; }
+        #wordCloud { height: 400px; border: 1px solid #ddd; padding: 1rem; }
+        .similarity-node { stroke: #2c3e50; stroke-width: 1.5; }
+        .similarity-link { stroke: #95a5a6; stroke-opacity: 0.6; }
+    </style>
+</head>
+<body>
+    <div class="container mt-4">
+        <h1 class="mb-4">Text Analysis Interface</h1>
+        
+        <form id="analysisForm" action="/analyze" method="POST">
+            <div class="mb-3">
+                <label for="inputText" class="form-label">Enter your text:</label>
+                <textarea class="form-control" id="inputText" name="text" rows="4" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Analyze</button>
+            <button type="button" id="compareBtn" class="btn btn-secondary ms-2">Compare Models</button>
+            <div class="form-check form-check-inline ms-2">
+                <input class="form-check-input" type="checkbox" id="useCorpus">
+                <label class="form-check-label" for="useCorpus">Use current corpus</label>
+            </div>
+            <button type="button" id="resetBtn" class="btn btn-outline-danger ms-2">Reset Model</button>
+            <button type="button" id="clearBtn" class="btn btn-outline-secondary ms-2">Clear Results</button>
+            <button type="button" id="downloadCompareBtn" class="btn btn-outline-success ms-2">Download Compare JSON</button>
+        </form>
+
+        <div class="mt-3">
+            <form id="uploadForm" enctype="multipart/form-data">
+                <div class="input-group">
+                    <input type="file" class="form-control" id="dataFile" name="file" accept=".txt,.json">
+                    <button type="submit" class="btn btn-outline-primary">Upload Dataset</button>
+                </div>
+                <div class="form-text">Upload .txt (one sentence per line) or .json with {"sentences": [...], "pos_tags": [...]}</div>
+            </form>
+        </div>
+
+        <div class="analysis-section">
+            <h3>Processing Results</h3>
+            <div id="results" class="mt-3">
+                <div><strong>Processed Text:</strong> <span id="processedText">-</span></div>
+                <div class="mt-2"><strong>Tokens:</strong> <span id="tokens">-</span></div>
+                <div class="mt-2"><strong>Training:</strong> <span id="trainingStatus">-</span></div>
+                <div class="mt-2"><strong>Status:</strong> <span id="statusBox">-</span></div>
+            </div>
+        </div>
+
+        <div class="analysis-section">
+            <div id="loading" class="spinner-border text-primary" role="status" style="display: none;">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <div id="errorAlert" class="alert alert-danger" role="alert" style="display: none;"></div>
+
+            <h4>Word Cloud Visualization</h4>
+            <div id="wordCloud" class="bg-light rounded p-3"></div>
+        </div>
+
+        <div class="analysis-section">
+            <div class="row mt-4">
+                <div class="col-md-6">
+                    <h4>Model Accuracy Comparison</h4>
+                    <canvas id="accuracyChart"></canvas>
+                </div>
+                <div class="col-md-6">
+                    <h4>Training Time Analysis</h4>
+                    <canvas id="trainingTimeChart"></canvas>
+                </div>
+            </div>
+            
+            <div class="row mt-4">
+                <div class="col-md-12">
+                    <h4>Comprehensive Metrics Radar</h4>
+                    <canvas id="radarChart"></canvas>
+                </div>
+            </div>
+            
+            <div class="row mt-4">
+                <div class="col-md-12">
+                    <h4>Resource Utilization</h4>
+                    <div id="resourceMetrics"></div>
+                </div>
+            </div>
+            <h4>Semantic Similarity Network</h4>
+            <div class="row align-items-center mb-2">
+                <div class="col-auto"><label for="threshold" class="col-form-label">Edge threshold:</label></div>
+                <div class="col-3"><input type="range" class="form-range" min="0" max="1" step="0.01" id="threshold" value="0.0"></div>
+                <div class="col-auto"><span id="thresholdVal">0.00</span></div>
+            </div>
+            <svg id="similarityGraph" width="100%" height="500"></svg>
+        </div>
+    </div>
+
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        function showError(message) {
+            const alert = document.getElementById('errorAlert');
+            alert.textContent = message;
+            alert.style.display = 'block';
+        }
+
+        function hideError() {
+            document.getElementById('errorAlert').style.display = 'none';
+        }
+
+        document.getElementById('inputText').addEventListener('input', hideError);
+        // Cache last similarity edges for threshold redraws
+        window._lastEdges = [];
+        document.getElementById('threshold').addEventListener('input', function() {
+            const thr = Number(this.value) || 0;
+            document.getElementById('thresholdVal').textContent = thr.toFixed(2);
+            if (window._lastEdges && window._lastEdges.length) {
+                renderSimilarity(window._lastEdges);
+            }
+        });
+
+        function renderSimilarity(allLinks) {
+            const svg = d3.select('#similarityGraph');
+            svg.html('');
+            const width = svg.node().getBoundingClientRect().width;
+            const height = 500;
+            const thr = Number(document.getElementById('threshold').value) || 0;
+
+            // Normalize: ensure source/target are primitive strings, not objects
+            const norm = (v) => {
+                if (v == null) return '';
+                if (typeof v === 'string') return v;
+                if (typeof v === 'object') {
+                    // d3 may have replaced with node objects; try id/name/text
+                    return v.id || v.name || v.text || String(v);
+                }
+                return String(v);
+            };
+
+            // Clone and normalize links so d3 doesn't mutate our original cache
+            const sanitizedLinks = (allLinks || []).map(l => ({
+                source: norm(l.source),
+                target: norm(l.target),
+                score: Number(l.score) || 0
+            }));
+
+            const links = sanitizedLinks.filter(l => (l.score || 0) >= thr);
+            const nodes = Array.from(new Set(links.flatMap(l => [l.source, l.target]))).map(id => ({ id }));
+
+            const simulation = d3.forceSimulation(nodes)
+                .force('link', d3.forceLink(links).id(d => d.id).distance(d => 150 - (d.score || 0) * 100))
+                .force('charge', d3.forceManyBody().strength(-80))
+                .force('center', d3.forceCenter(width / 2, height / 2));
+
+            const link = svg.append('g')
+                .selectAll('line')
+                .data(links)
+                .enter().append('line')
+                .attr('class', 'similarity-link');
+
+            const node = svg.append('g')
+                .selectAll('circle')
+                .data(nodes)
+                .enter().append('circle')
+                .attr('r', 6)
+                .attr('class', 'similarity-node');
+
+            const labels = svg.append('g')
+                .selectAll('text')
+                .data(nodes)
+                .enter().append('text')
+                .text(d => d.id)
+                .attr('font-size', 12)
+                .attr('dx', 8)
+                .attr('dy', 4);
+
+            simulation.on('tick', () => {
+                link.attr('x1', d => d.source.x)
+                    .attr('y1', d => d.source.y)
+                    .attr('x2', d => d.target.x)
+                    .attr('y2', d => d.target.y);
+                node.attr('cx', d => d.x).attr('cy', d => d.y);
+                labels.attr('x', d => d.x).attr('y', d => d.y);
+            });
+        }
+
+        async function refreshStatus() {
+            try {
+                const r = await fetch('/status');
+                if (r.ok) {
+                    const s = await r.json();
+                    document.getElementById('statusBox').textContent = `vocab=${s.vocab_size}, corpus_sentences=${s.corpus_sentences}, trained=${s.model_trained}`;
+                }
+            } catch {}
+        }
+        refreshStatus();
+
+        document.getElementById('analysisForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            hideError();
+            document.getElementById('loading').style.display = 'block';
+
+            try {
+                const response = await fetch('/analyze', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({text: document.getElementById('inputText').value})
+                });
+                const contentType = response.headers.get('content-type') || '';
+                if (!contentType.includes('application/json')) {
+                    throw new Error('Invalid response format');
+                }
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.error || 'Request failed');
+                }
+
+                // Populate results
+                document.getElementById('processedText').textContent = data.processed_text;
+                document.getElementById('tokens').textContent = (data.tokens || []).join(', ');
+                document.getElementById('trainingStatus').textContent = (data.training && data.training.status) ? data.training.status : 'unknown';
+
+                // Clear charts and SVG before re-render
+                if (window._accuracyChart) { window._accuracyChart.destroy(); }
+                if (window._timeChart) { window._timeChart.destroy(); }
+
+                // Word Cloud
+                d3.select('#wordCloud').html('')
+                    .selectAll('span')
+                    .data(data.visualization.word_cloud)
+                    .enter()
+                    .append('span')
+                    .style('font-size', d => `${Math.min(42, 12 + d[1] * 4)}px`)
+                    .style('margin', '0 5px')
+                    .text(d => d[0]);
+
+                // Similarity Network
+                // Store a deep clone to avoid d3 mutation changing our cache
+                window._lastEdges = (data.visualization.similarity_network || []).map(e => ({...e}));
+                renderSimilarity(window._lastEdges);
+                refreshStatus();
+            } catch (err) {
+                showError(err.message || 'An error occurred');
+            } finally {
+                document.getElementById('loading').style.display = 'none';
+            }
+        });
+
+        document.getElementById('downloadCompareBtn').addEventListener('click', function() {
+            // Let browser handle attachment
+            window.location.href = '/download_compare';
+        });
+
+        document.getElementById('uploadForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            hideError();
+            const file = document.getElementById('dataFile').files[0];
+            if (!file) { showError('Select a file first'); return; }
+            const fd = new FormData();
+            fd.append('file', file);
+            document.getElementById('loading').style.display = 'block';
+            try {
+                const resp = await fetch('/upload', { method: 'POST', body: fd });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.error || 'Upload failed');
+                document.getElementById('statusBox').textContent = `uploaded: +${data.added_sentences}, total=${data.total_sentences}`;
+                refreshStatus();
+            } catch (err) {
+                showError(err.message || 'Upload error');
+            } finally {
+                document.getElementById('loading').style.display = 'none';
+            }
+        });
+
+        // Compare Models
+        document.getElementById('compareBtn').addEventListener('click', async function() {
+            hideError();
+            document.getElementById('loading').style.display = 'block';
+            try {
+                const useCorpus = document.getElementById('useCorpus').checked;
+                const resp = await fetch('/compare', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ use_corpus: useCorpus }) });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.error || 'Compare failed');
+
+                const models = Object.keys(data.models);
+                const times = models.map(m => (data.models[m].training_time || 0));
+                const accuracy = models.map(m => {
+                    const mt = data.models[m].metrics || {};
+                    return mt.overall_accuracy ?? mt.vocabulary_coverage ?? 0;
+                });
+
+                // Training Time Chart
+                if (window._timeChart) { window._timeChart.destroy(); }
+                window._timeChart = new Chart(document.getElementById('trainingTimeChart'), {
+                    type: 'bar',
+                    data: {
+                        labels: models,
+                        datasets: [{ label: 'Training Time (s)', data: times, backgroundColor: 'rgba(255,99,132,0.6)' }]
+                    },
+                    options: { responsive: true }
+                });
+
+                // Accuracy/Coverage Chart
+                if (window._accuracyChart) { window._accuracyChart.destroy(); }
+                window._accuracyChart = new Chart(document.getElementById('accuracyChart'), {
+                    type: 'bar',
+                    data: {
+                        labels: models,
+                        datasets: [{ label: 'Accuracy / Coverage', data: accuracy, backgroundColor: 'rgba(54,162,235,0.6)' }]
+                    },
+                    options: { responsive: true, scales: { y: { min: 0, max: 1 } } }
+                });
+
+                // Radar Chart (comprehensive metrics)
+                // Normalize values to 0..1 for display
+                const maxTime = Math.max(...times, 1);
+                const radarLabels = ['Accuracy', 'Speed', 'Efficiency', 'Stability'];
+                const radarDatasets = models.map((m, idx) => ({
+                    label: m,
+                    data: [
+                        accuracy[idx] || 0,
+                        1 - (times[idx] / maxTime),
+                        1 - (times[idx] / maxTime),
+                        0.9 // placeholder stability
+                    ],
+                    borderColor: `hsl(${(idx * 80)%360},70%,50%)`,
+                    fill: false
+                }));
+                if (window._radarChart) { window._radarChart.destroy(); }
+                window._radarChart = new Chart(document.getElementById('radarChart'), {
+                    type: 'radar',
+                    data: { labels: radarLabels, datasets: radarDatasets },
+                    options: { responsive: true, scales: { r: { suggestedMin: 0, suggestedMax: 1 } } }
+                });
+
+                // Resource Metrics Table (simple)
+                const tableHtml = `<table class="table table-sm table-striped"><thead><tr><th>Model</th><th>Training Time (s)</th><th>Score</th><th>Notes</th></tr></thead><tbody>` +
+                  models.map((m, i) => {
+                    const note = (data.models[m] && data.models[m].dataset) ? `dataset: ${data.models[m].dataset}` : '';
+                    return `<tr><td>${m}</td><td>${times[i].toFixed(3)}</td><td>${(accuracy[i]||0).toFixed(3)}</td><td>${note}</td></tr>`;
+                  }).join('') +
+                  `</tbody></table>`;
+                document.getElementById('resourceMetrics').innerHTML = tableHtml;
+
+                // Show skipped reasons if any
+                if (data.skipped && data.skipped.length) {
+                    showError('Skipped: ' + data.skipped.join(', '));
+                }
+            } catch (err) {
+                showError(err.message || 'Compare error');
+            } finally {
+                document.getElementById('loading').style.display = 'none';
+            }
+        });
+    </script>
+</body>
+</html>
